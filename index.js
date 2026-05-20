@@ -96,6 +96,44 @@ const resolveExecutablePath = (operatingSystemPlatform, processId, commandLine) 
 	return extractExecutablePath(commandLine);
 };
 
+const extractCommandLineArguments = (commandLine, executablePath, commandName) => {
+	if (!commandLine) {
+		return '';
+	}
+
+	const stripPrefix = prefix => {
+		if (commandLine === prefix) {
+			return '';
+		}
+
+		if (commandLine.startsWith(`${prefix} `)) {
+			return commandLine.slice(prefix.length + 1).trim();
+		}
+
+		return undefined;
+	};
+
+	if (executablePath) {
+		const quotedExecutablePath = `"${executablePath}"`;
+		const argumentsFromPath = stripPrefix(executablePath) ?? stripPrefix(quotedExecutablePath);
+
+		if (argumentsFromPath !== undefined) {
+			return argumentsFromPath;
+		}
+	}
+
+	if (commandName) {
+		const argumentsFromName = stripPrefix(commandName);
+
+		if (argumentsFromName !== undefined) {
+			return argumentsFromName;
+		}
+	}
+
+	const firstSpaceIndex = commandLine.indexOf(' ');
+	return firstSpaceIndex === -1 ? '' : commandLine.slice(firstSpaceIndex + 1).trim();
+};
+
 // Parse and validate numeric field with fallback
 const parseNumericField = (fieldValue, parserFunction = Number.parseInt, defaultValue = 0) => {
 	if (!fieldValue) {
@@ -127,6 +165,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 
 	// Resolve executable path from command line
 	const resolvedExecutablePath = resolveExecutablePath(process.platform, parsedProcessId, command);
+	const arguments_ = extractCommandLineArguments(command, resolvedExecutablePath, commandName);
 
 	// Derive process name: prefer basename of path, fallback to command name
 	const derivedProcessName = resolvedExecutablePath ? path.basename(resolvedExecutablePath) : (commandName || '');
@@ -139,6 +178,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		memory: parsedMemoryUsagePercentage,
 		name: derivedProcessName,
 		path: resolvedExecutablePath,
+		args: arguments_,
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
 	};
